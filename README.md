@@ -19,6 +19,7 @@ a UDP tunnel / VPN for bad network paths. Prebuilt packages (x86_64 / aarch64 / 
 |---|---|
 | `luci-app-tsubasa` | LuCI 界面（服务 → Tsubasa）、UCI 配置、procd 服务、局域网 NAT/转发规则、核心下载更新 |
 | `tsubasa` | 核心程序 `tsubasa-tun`（官方预编译静态二进制，x86_64 / aarch64） |
+| `yamabiko` | 客户端引擎：TCP 流模式 + 国内直连分流 + 局域网网关（推荐，x86_64 / aarch64） |
 
 > 许可证：tsubasa 是 PolyForm Noncommercial 1.0.0，**仅限非商业使用**；
 > 其握手协议未经外部审查。本插件按同一许可证分发。
@@ -39,9 +40,9 @@ a UDP tunnel / VPN for bad network paths. Prebuilt packages (x86_64 / aarch64 / 
 ```sh
 # 1) 先装核心（按路由器架构选一个；aarch64 的各种 cortex 型号可用 --force-architecture）
 opkg update
-opkg install tsubasa_313.05-1_x86_64.ipk
+opkg install tsubasa_313.05-1_x86_64.ipk yamabiko_313.05-1_x86_64.ipk
 # 或
-opkg install --force-architecture tsubasa_313.05-1_aarch64_generic.ipk
+opkg install --force-architecture tsubasa_313.05-1_aarch64_generic.ipk yamabiko_313.05-1_aarch64_generic.ipk
 
 # 2) 再装 LuCI 插件（全架构通用）
 opkg install luci-app-tsubasa_313.05-1_all.ipk
@@ -56,9 +57,9 @@ opkg install luci-app-tsubasa_313.05-1_all.ipk
 ```sh
 apk update
 # 1) 先装核心（按路由器架构选一个）
-apk add --allow-untrusted ./tsubasa-313.05-r1-x86_64.apk
+apk add --allow-untrusted ./tsubasa-313.05-r1-x86_64.apk ./yamabiko-313.05-r1-x86_64.apk
 # 或
-apk add --allow-untrusted ./tsubasa-313.05-r1-aarch64_generic.apk
+apk add --allow-untrusted ./tsubasa-313.05-r1-aarch64_generic.apk ./yamabiko-313.05-r1-aarch64_generic.apk
 
 # 2) 再装 LuCI 插件（全架构通用）
 apk add --allow-untrusted ./luci-app-tsubasa-313.05-r1.apk
@@ -81,8 +82,8 @@ TSUBASA_PASSWORD='换成你的长随机密码' \
   tsubasa-tun -mode server -tun-addr 10.9.0.1/24 -gateway -fec -streams -multi
 ```
 
-放行 UDP 15300 端口（或你改的端口）。`-streams` 给电脑端
-yamabiko 用，路由器客户端用不上，但开着没坏处。
+放行 UDP 15300 端口（或你改的端口）。`-streams` 必须开：
+路由器上的 yamabiko 引擎靠它走 TCP 流模式。
 
 ### 2. 路由器上填客户端
 
@@ -126,10 +127,13 @@ logread | grep -i tsubasa
 - 客户端模式下，插件额外加了一张 nft 表 `inet tsubasa`：
   LAN → 隧道转发放行 + 出隧道口 masquerade，服务停止时自动删除。
   核心本身只管路由器自己的路由，不管局域网设备，所以这一步是必需的。
-- **路由器客户端是逐包模式，没有 TCP 流模式。** 流模式（丢包时
-  TCP 快很多）目前只有电脑端 yamabiko + 服务端 `-streams` 才有。
-  路由器上靠 FEC + 多路由抗丢包，效果仍应明显好于普通隧道，
-  但别拿 README 里 yamabiko 的数字当预期。
+- **客户端引擎默认 yamabiko（TCP 流模式）。** 服务端开 `-streams`
+  时 TCP 以流的方式过隧道，丢包时明显快于逐包模式；yamabiko 还
+  自带国内直连分流（`route.domestic = "cn"`，可在 LuCI 关掉）和
+  局域网网关，手机/电脑不用逐个配。没装 yamabiko 包时在 LuCI 把
+  引擎切回 tsubasa-tun 逐包模式即可。yamabiko 二进制约 17 MB，
+  闪存紧张时可以只装它、不装 tsubasa 核心包（服务端模式才需要
+  tsubasa-tun），或反之。
 - FEC 会多用带宽：线路越差，修复包越多。流量计费的 VPS 注意用量。
 - 只填 IPv4 路由时 IPv6 可能直连。家里有 IPv6 又在意的话，
   要么关掉 LAN 的 IPv6，要么隧道地址带 IPv6 且路由加 `::/0`。
@@ -158,12 +162,12 @@ nft list table inet tsubasa
 
 ## 从源码构建（OpenWrt buildroot / SDK）
 
-把 `luci-app-tsubasa/` 和 `tsubasa/` 放进 feeds 或 `package/` 下：
+把 `luci-app-tsubasa/`、`tsubasa/` 和 `yamabiko/` 放进 feeds 或 `package/` 下：
 
 ```sh
 ./scripts/feeds update -a && ./scripts/feeds install -a
 make menuconfig   # Network -> VPN -> tsubasa；LuCI -> Applications -> luci-app-tsubasa
-make package/tsubasa/compile package/luci-app-tsubasa/compile V=s
+make package/tsubasa/compile package/yamabiko/compile package/luci-app-tsubasa/compile V=s
 ```
 
 核心包是重新打包官方预编译二进制（已固定 SHA256），因为上游需要
@@ -189,6 +193,6 @@ CORE_ARM64=/path/to/tsubasa-tun-arm64 \
 ```sh
 /etc/init.d/tsubasa stop
 /etc/init.d/tsubasa disable
-opkg remove luci-app-tsubasa tsubasa   # 24.10 及更早
-apk del luci-app-tsubasa tsubasa       # 25.12+
+opkg remove luci-app-tsubasa tsubasa yamabiko   # 24.10 及更早
+apk del luci-app-tsubasa tsubasa yamabiko       # 25.12+
 ```

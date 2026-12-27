@@ -29,7 +29,7 @@ return view.extend({
 
 		m = new form.Map('tsubasa', _('Tsubasa'),
 			_('专为烂线路做的 UDP 隧道 / VPN：用前向纠错重建丢的包、多路由并行，适合普通线路 VPS 晚高峰丢包时看 YouTube。' +
-			  '路由器上跑的是 tsubasa-tun 客户端（逐包模式）；TCP 流模式需要电脑端 yamabiko + 服务端 -streams。'));
+			  '客户端默认用 yamabiko 引擎（TCP 流模式 + 国内直连分流 + 局域网网关），服务端需开 -streams；也可切换回 tsubasa-tun 逐包模式。'));
 
 		s = m.section(form.TypedSection, 'tsubasa', _('状态'));
 		s.anonymous = true;
@@ -41,7 +41,9 @@ return view.extend({
 			var html = running
 				? '<span style="color:green"><strong>运行中</strong></span> (PID ' + (st.pid || '?') + ')'
 				: '<span style="color:red"><strong>未运行</strong></span>';
+			html += '<br/>引擎：' + (st.engine || 'yamabiko');
 			html += '<br/>核心：' + (st.version || 'not installed');
+			html += '<br/>yamabiko：' + (st.yamabiko_version || 'not installed');
 			html += '<br/>TUN：' + (st.tun || 'tsub0') + (st.tun_up === '1' ? ' 已启动 ' + (st.addr || '') : ' 未启动');
 			if (st.rx_bytes) html += '<br/>流量：↓ ' + st.rx_bytes + ' B / ↑ ' + st.tx_bytes + ' B';
 			return html;
@@ -62,6 +64,16 @@ return view.extend({
 			notify(_('正在下载核心，可能需要一会儿……'));
 			return ctl(['update-core']).then(function(out) {
 				ui.showModal(_('更新核心'), [ E('pre', out || _('完成')) ]);
+			});
+		};
+
+		o = s.option(form.Button, '_update_yamabiko', _('下载 / 更新 yamabiko'));
+		o.inputtitle = _('更新 yamabiko');
+		o.description = _('从 GitHub Releases 下载适用于本机架构（x86_64 / aarch64）的 yamabiko 并校验 SHA256。已装 yamabiko 软件包时不需要。');
+		o.onclick = function() {
+			notify(_('正在下载 yamabiko，可能需要一会儿……'));
+			return ctl(['update-yamabiko']).then(function(out) {
+				ui.showModal(_('更新 yamabiko'), [ E('pre', out || _('完成')) ]);
 			});
 		};
 
@@ -87,6 +99,19 @@ return view.extend({
 		o.value('server', _('服务端（落地 / 网关）'));
 		o.default = 'client';
 
+		o = s.option(form.ListValue, 'engine', _('客户端引擎'));
+		o.value('yamabiko', _('yamabiko（TCP 流模式 + 分流，推荐）'));
+		o.value('tsubasa', _('tsubasa-tun（逐包模式）'));
+		o.default = 'yamabiko';
+		o.description = _('yamabiko 需要服务端开 -streams 才有流模式加速；国内地址自动直连，局域网设备由 yamabiko 网关带入隧道。');
+		o.depends('mode', 'client');
+
+		o = s.option(form.ListValue, 'domestic', _('国内直连'));
+		o.value('cn', _('中国大陆地址直连'));
+		o.value('none', _('不分流，全部走隧道'));
+		o.default = 'cn';
+		o.depends({ mode: 'client', engine: 'yamabiko' });
+
 		o = s.option(form.Value, 'server', _('服务器地址'));
 		o.placeholder = 'vps.example.com:15300';
 		o.description = _('VPS 上 tsubasa-tun 服务端的地址:端口。');
@@ -108,7 +133,7 @@ return view.extend({
 		o = s.option(form.Value, 'routes', _('走隧道的路由'));
 		o.default = '0.0.0.0/0';
 		o.description = _('0.0.0.0/0 为全局模式。只想走部分网段时填逗号分隔的 CIDR。注意：只填 IPv4 时 IPv6 可能直连泄漏，不用 IPv6 建议在路由器上关闭。');
-		o.depends('mode', 'client');
+		o.depends({ mode: 'client', engine: 'tsubasa' });
 
 		o = s.option(form.Value, 'paths', _('并行路由数'));
 		o.datatype = 'uinteger';

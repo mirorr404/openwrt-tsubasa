@@ -14,7 +14,7 @@ arm64_hash="$(awk '$2 ~ /linux-arm64/ {print $1}' "$sums")"
 [ -n "$amd64_hash" ] && [ -n "$arm64_hash" ] || { echo "hashes not found" >&2; exit 1; }
 
 old="$(sed -n 's/^VERSION="\(.*\)"/\1/p' scripts/build-ipk.sh)"
-for f in scripts/build-ipk.sh scripts/build-apk.sh tsubasa/Makefile \
+for f in scripts/build-ipk.sh scripts/build-apk.sh tsubasa/Makefile yamabiko/Makefile \
          luci-app-tsubasa/root/usr/libexec/tsubasa-ctl README.md; do
   sed -i "s/${old}/${version}/g" "$f"
 done
@@ -22,6 +22,21 @@ done
 python3 - "$amd64_hash" "$arm64_hash" <<'PYEOF'
 import re, sys, pathlib
 p = pathlib.Path("tsubasa/Makefile")
+s = p.read_text()
+hashes = iter(sys.argv[1:3])
+s = re.sub(r"PKG_HASH:=[0-9a-f]{64}",
+           lambda m: "PKG_HASH:=" + next(hashes), s)
+p.write_text(s)
+PYEOF
+# yamabiko releases share tsubasa's version numbers; refresh its hashes too.
+curl -L --fail -o "$sums" \
+  "https://github.com/AFK-in-RL/yamabiko/releases/download/v${version}/SHA256SUMS-${version}"
+y_amd64_hash="$(awk '$2 ~ /linux-amd64/ {print $1}' "$sums")"
+y_arm64_hash="$(awk '$2 ~ /linux-arm64/ {print $1}' "$sums")"
+[ -n "$y_amd64_hash" ] && [ -n "$y_arm64_hash" ] || { echo "yamabiko hashes not found" >&2; exit 1; }
+python3 - "$y_amd64_hash" "$y_arm64_hash" <<'PYEOF'
+import re, sys, pathlib
+p = pathlib.Path("yamabiko/Makefile")
 s = p.read_text()
 hashes = iter(sys.argv[1:3])
 s = re.sub(r"PKG_HASH:=[0-9a-f]{64}",
