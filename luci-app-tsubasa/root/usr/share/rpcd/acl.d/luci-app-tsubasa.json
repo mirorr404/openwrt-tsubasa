@@ -1,0 +1,17 @@
+{
+	"luci-app-tsubasa": {
+		"description": "Grant access to Tsubasa configuration and control",
+		"read": {
+			"uci": [ "tsubasa" ],
+			"file": {
+				"/usr/libexec/tsubasa-ctl": [ "exec" ]
+			}
+		},
+		"write": {
+			"uci": [ "tsubasa" ],
+			"file": {
+				"/usr/libexec/tsubasa-ctl": [ "exec" ]
+			}
+		}
+	}
+}

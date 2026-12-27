@@ -1,0 +1,6 @@
+#!/bin/sh
+# The UCI config holds the tunnel password.
+chmod 600 /etc/config/tsubasa 2>/dev/null
+rm -f /tmp/luci-indexcache
+rm -rf /tmp/luci-modulecache/*
+exit 0

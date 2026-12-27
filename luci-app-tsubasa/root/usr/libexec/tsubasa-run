@@ -1,0 +1,97 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Wrapper around tsubasa-tun: adds the OpenWrt-side firewall/NAT rules the
+# core does not add for a LAN behind a client router, and removes them on exit.
+#
+# Client mode: LAN devices are forwarded into the tunnel and masqueraded
+# out of the TUN interface, so the server only ever sees the tunnel subnet.
+# Server mode: optionally opens the listen UDP port in the input chain
+# (the core's -gateway already installs its own NAT for the tunnel subnet).
+
+core="${TSUBASA_CORE:-/usr/bin/tsubasa-tun}"
+mode="${TSUBASA_MODE:-client}"
+tun="${TSUBASA_TUN:-tsub0}"
+lan_iface="${TSUBASA_LAN_IFACE:-br-lan}"
+lan_nat="${TSUBASA_LAN_NAT:-1}"
+open_fw="${TSUBASA_OPEN_FIREWALL:-1}"
+listen="${TSUBASA_LISTEN:-:15300}"
+
+# Port (or first port of a range) from a listen value like :15300,
+# 0.0.0.0:15300 or :15300-15307.
+listen_port() {
+	p="${listen##*:}"
+	p="${p%%-*}"
+	case "$p" in
+		''|*[!0-9]*) echo "" ;;
+		*) echo "$p" ;;
+	esac
+}
+
+apply_firewall() {
+	command -v nft >/dev/null 2>&1 || {
+		logger -t tsubasa "nft not found; skipping LAN NAT / firewall rules"
+		return 0
+	}
+	nft delete table inet tsubasa 2>/dev/null
+
+	if [ "$mode" = "server" ]; then
+		[ "$open_fw" = "1" ] || return 0
+		port="$(listen_port)"
+		[ -n "$port" ] || return 0
+		nft -f - <<EOF
+table inet tsubasa {
+	chain input {
+		type filter hook input priority -10; policy accept;
+		udp dport $port accept
+	}
+}
+EOF
+		logger -t tsubasa "firewall: opened udp/$port for tsubasa server"
+		return 0
+	fi
+
+	# client mode
+	[ "$lan_nat" = "1" ] || return 0
+	nft -f - <<EOF
+table inet tsubasa {
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		iifname "$lan_iface" oifname "$tun" accept
+		iifname "$tun" oifname "$lan_iface" ct state established,related accept
+	}
+	chain postrouting {
+		type nat hook postrouting priority 100; policy accept;
+		oifname "$tun" masquerade
+	}
+}
+EOF
+	logger -t tsubasa "firewall: LAN ($lan_iface) forwarded + masqueraded out of $tun"
+}
+
+cleanup_firewall() {
+	command -v nft >/dev/null 2>&1 && nft delete table inet tsubasa 2>/dev/null
+	return 0
+}
+
+child=""
+term() {
+	[ -n "$child" ] && kill -TERM "$child" 2>/dev/null
+}
+trap term TERM INT
+
+"$core" "$@" &
+child=$!
+
+applied=0
+while kill -0 "$child" 2>/dev/null; do
+	if [ "$applied" = "0" ] && ip link show "$tun" >/dev/null 2>&1; then
+		apply_firewall
+		applied=1
+	fi
+	sleep 1
+done
+
+wait "$child"
+rc=$?
+cleanup_firewall
+exit "$rc"
