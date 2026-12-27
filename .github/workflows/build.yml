@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "scripts/build-ipk.sh"
+      - "scripts/build-apk.sh"
       - "tsubasa/Makefile"
       - ".github/workflows/build.yml"
     tags:
@@ -60,7 +61,15 @@ jobs:
           CORE_X64=/tmp/cores/x64/tsubasa-tun \
           CORE_ARM64=/tmp/cores/arm64/tsubasa-tun \
             sh scripts/build-ipk.sh dist
-          cd dist && sha256sum *.ipk > SHA256SUMS && cat SHA256SUMS
+          # apk packages for OpenWrt 25.12+ (apk-tools 3.x static binary)
+          curl -L --fail -o /tmp/apk-tools-static.apk \
+            https://dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/apk-tools-static-3.0.15-r0.apk
+          mkdir -p /tmp/apktool && tar xzf /tmp/apk-tools-static.apk -C /tmp/apktool
+          APK_BIN=/tmp/apktool/sbin/apk.static \
+          CORE_X64=/tmp/cores/x64/tsubasa-tun \
+          CORE_ARM64=/tmp/cores/arm64/tsubasa-tun \
+            sh scripts/build-apk.sh dist
+          cd dist && sha256sum *.ipk *.apk > SHA256SUMS && cat SHA256SUMS
 
       - name: Commit version bump (scheduled runs)
         if: github.event_name == 'schedule' && steps.upstream.outputs.changed == 'true'
@@ -80,9 +89,9 @@ jobs:
           version="${{ steps.upstream.outputs.version }}"
           tag="v${version}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.ipk dist/SHA256SUMS --clobber
+            gh release upload "$tag" dist/*.ipk dist/*.apk dist/SHA256SUMS --clobber
           else
-            gh release create "$tag" dist/*.ipk dist/SHA256SUMS \
+            gh release create "$tag" dist/*.ipk dist/*.apk dist/SHA256SUMS \
               --title "openwrt-tsubasa ${version}" \
-              --notes "LuCI plugin + tsubasa-tun core ${version} for OpenWrt (x86_64 / aarch64 / all). Upstream: https://github.com/AFK-in-RL/tsubasa/releases/tag/v${version}"
+              --notes "LuCI plugin + tsubasa-tun core ${version} for OpenWrt (x86_64 / aarch64 / all). .ipk for OpenWrt 24.10 and older (opkg), .apk for 25.12+ (apk add --allow-untrusted). Upstream: https://github.com/AFK-in-RL/tsubasa/releases/tag/v${version}"
           fi
