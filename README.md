@@ -4,9 +4,10 @@
 [![Latest release](https://img.shields.io/github/v/release/mirorr404/openwrt-tsubasa)](https://github.com/mirorr404/openwrt-tsubasa/releases/latest)
 
 OpenWrt / LuCI plugin for [tsubasa](https://github.com/AFK-in-RL/tsubasa),
-a UDP tunnel / VPN for bad network paths. Prebuilt ipks (x86_64 / aarch64 /
-all) are on the [Releases](https://github.com/mirorr404/openwrt-tsubasa/releases)
-page; GitHub Actions rebuilds them when upstream releases a new version.
+a UDP tunnel / VPN for bad network paths. Prebuilt packages (x86_64 / aarch64 / all) are on the
+[Releases](https://github.com/mirorr404/openwrt-tsubasa/releases) page:
+`.ipk` for OpenWrt 24.10 and older (opkg), `.apk` for OpenWrt 25.12+
+(apk). GitHub Actions rebuilds them when upstream releases a new version.
 
 给 [tsubasa](https://github.com/AFK-in-RL/tsubasa) 做的 OpenWrt 插件：
 一个专为烂线路设计的 UDP 隧道 / VPN，用前向纠错（FEC）重建丢的包、
@@ -24,8 +25,16 @@ page; GitHub Actions rebuilds them when upstream releases a new version.
 
 ## 安装
 
-路由器需要能装 ipk 的 OpenWrt（23.05 / 24.10 等带 LuCI 的版本），
+支持两个大版本，包格式不同，不要混用：
+
+| OpenWrt | 包管理器 | 下载 |
+|---|---|---|
+| 23.05 / 24.10 | opkg | `.ipk` |
+| 25.12 及更新（含 snapshot） | apk | `.apk` |
+
 闪存至少留出约 8 MB 给核心。
+
+### OpenWrt 24.10 及更早（ipk）
 
 ```sh
 # 1) 先装核心（按路由器架构选一个；aarch64 的各种 cortex 型号可用 --force-architecture）
@@ -36,6 +45,23 @@ opkg install --force-architecture tsubasa_313.05-1_aarch64_generic.ipk
 
 # 2) 再装 LuCI 插件（全架构通用）
 opkg install luci-app-tsubasa_313.05-1_all.ipk
+```
+
+### OpenWrt 25.12 及更新（apk）
+
+25.12 起 OpenWrt 把包管理器从 opkg 换成了 apk，ipk 装不上，
+要用 Release 里的 `.apk`。本地包没有签名，安装要加
+`--allow-untrusted`（LuCI 网页上传装不了，用命令行）：
+
+```sh
+apk update
+# 1) 先装核心（按路由器架构选一个）
+apk add --allow-untrusted ./tsubasa-313.05-r1-x86_64.apk
+# 或
+apk add --allow-untrusted ./tsubasa-313.05-r1-aarch64_generic.apk
+
+# 2) 再装 LuCI 插件（全架构通用）
+apk add --allow-untrusted ./luci-app-tsubasa-313.05-r1.apk
 ```
 
 不想装核心 ipk 也可以：只装 LuCI 插件，进 **服务 → Tsubasa** 点
@@ -143,12 +169,19 @@ make package/tsubasa/compile package/luci-app-tsubasa/compile V=s
 核心包是重新打包官方预编译二进制（已固定 SHA256），因为上游需要
 Go 1.27.5+，OpenWrt feeds 里的 Go 版本还不够。
 
-不用 buildroot 直接打 ipk：
+不用 buildroot 直接打包：
 
 ```sh
+# ipk（24.10 及更早）
 CORE_X64=/path/to/tsubasa-tun-amd64 \
 CORE_ARM64=/path/to/tsubasa-tun-arm64 \
-  scripts/build-ipk.sh dist
+  sh scripts/build-ipk.sh dist
+
+# apk（25.12+，需要 apk-tools 3.x 的 apk 命令）
+APK_BIN=/path/to/apk \
+CORE_X64=/path/to/tsubasa-tun-amd64 \
+CORE_ARM64=/path/to/tsubasa-tun-arm64 \
+  sh scripts/build-apk.sh dist
 ```
 
 ## 卸载
@@ -156,5 +189,6 @@ CORE_ARM64=/path/to/tsubasa-tun-arm64 \
 ```sh
 /etc/init.d/tsubasa stop
 /etc/init.d/tsubasa disable
-opkg remove luci-app-tsubasa tsubasa
+opkg remove luci-app-tsubasa tsubasa   # 24.10 及更早
+apk del luci-app-tsubasa tsubasa       # 25.12+
 ```

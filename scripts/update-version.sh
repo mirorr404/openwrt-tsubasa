@@ -14,7 +14,7 @@ arm64_hash="$(awk '$2 ~ /linux-arm64/ {print $1}' "$sums")"
 [ -n "$amd64_hash" ] && [ -n "$arm64_hash" ] || { echo "hashes not found" >&2; exit 1; }
 
 old="$(sed -n 's/^VERSION="\(.*\)"/\1/p' scripts/build-ipk.sh)"
-for f in scripts/build-ipk.sh tsubasa/Makefile \
+for f in scripts/build-ipk.sh scripts/build-apk.sh tsubasa/Makefile \
          luci-app-tsubasa/root/usr/libexec/tsubasa-ctl README.md; do
   sed -i "s/${old}/${version}/g" "$f"
 done
