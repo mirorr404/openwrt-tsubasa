@@ -4,11 +4,11 @@
 #   CORE_X64=/path/to/tsubasa-tun-amd64 CORE_ARM64=/path/to/tsubasa-tun-arm64 \
 #     scripts/build-ipk.sh [outdir]
 # Core binaries are the official upstream release binaries
-# (https://github.com/AFK-in-RL/tsubasa/releases), version 313.34.
+# (https://github.com/AFK-in-RL/tsubasa/releases), version 313.43.
 set -eu
 cd "$(dirname "$0")/.."
 OUT="${1:-dist}"
-VERSION="313.34"
+VERSION="313.43"
 PKGREL="1"
 mkdir -p "$OUT"
 
@@ -95,32 +95,4 @@ build_core() {
 build_core x86_64 "${CORE_X64:-}"
 build_core aarch64_generic "${CORE_ARM64:-}"
 
-# --- yamabiko client (per arch): TCP stream mode + LAN gateway ---
-# Binaries come from YAMABIKO_X64/YAMABIKO_ARM64, or are downloaded
-# from the official yamabiko release of the same version.
-build_yamabiko() {
-	arch="$1"; bin="$2"
-	[ -n "$bin" ] && [ -f "$bin" ] || { echo "skip yamabiko $arch: no binary"; return 0; }
-	stage="$(mktemp -d)"
-	mkdir -p "$stage/data/usr/bin" "$stage/data/usr/share/doc/yamabiko"
-	install -m 0755 "$bin" "$stage/data/usr/bin/yamabiko"
-	for f in LICENSE NOTICE THIRD-PARTY-LICENSES.txt; do
-		if [ -f "$(dirname "$bin")/$f" ]; then
-			cp "$(dirname "$bin")/$f" "$stage/data/usr/share/doc/yamabiko/"
-		elif [ -f "$bin.$f" ]; then
-			cp "$bin.$f" "$stage/data/usr/share/doc/yamabiko/$f"
-		fi
-	done
-	make_ipk yamabiko "$arch" "$stage/data" \
-		"libc, kmod-tun, ip-full, iptables-nft, curl, ca-bundle" \
-		"Yamabiko VPN client for tsubasa: TCP stream mode, split routing, LAN gateway"
-	rm -rf "$stage"
-}
-if [ -z "${YAMABIKO_X64:-}" ] || [ -z "${YAMABIKO_ARM64:-}" ]; then
-	yamabiko_bins="$(sh scripts/fetch-yamabiko.sh "$VERSION" "$(mktemp -d)/yamabiko")"
-	YAMABIKO_X64="$(echo "$yamabiko_bins" | sed -n 1p)"
-	YAMABIKO_ARM64="$(echo "$yamabiko_bins" | sed -n 2p)"
-fi
-build_yamabiko x86_64 "$YAMABIKO_X64"
-build_yamabiko aarch64_generic "$YAMABIKO_ARM64"
 ls -lh "$OUT"
