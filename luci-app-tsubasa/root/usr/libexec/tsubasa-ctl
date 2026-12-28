@@ -4,7 +4,7 @@
 
 CORE="${TSUBASA_CORE:-/usr/bin/tsubasa-tun}"
 YAMABIKO="${TSUBASA_YAMABIKO:-/usr/bin/yamabiko}"
-DEFAULT_VERSION="313.05"
+DEFAULT_VERSION="313.34"
 
 core_version() {
 	if [ -x "$CORE" ]; then

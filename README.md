@@ -21,6 +21,9 @@ a UDP tunnel / VPN for bad network paths. Prebuilt packages (x86_64 / aarch64 / 
 | `tsubasa` | 核心程序 `tsubasa-tun`（官方预编译静态二进制，x86_64 / aarch64） |
 | `yamabiko` | 客户端引擎：TCP 流模式 + 国内直连分流 + 局域网网关（推荐，x86_64 / aarch64） |
 
+当前版本 313.34（tsubasa + yamabiko），与 310/312/313 旧版同代际互通；
+新功能需要服务端同步升级到 313.34，建议两端一起更新。
+
 > 许可证：tsubasa 是 PolyForm Noncommercial 1.0.0，**仅限非商业使用**；
 > 其握手协议未经外部审查。本插件按同一许可证分发。
 
@@ -40,12 +43,12 @@ a UDP tunnel / VPN for bad network paths. Prebuilt packages (x86_64 / aarch64 / 
 ```sh
 # 1) 先装核心（按路由器架构选一个；aarch64 的各种 cortex 型号可用 --force-architecture）
 opkg update
-opkg install tsubasa_313.05-1_x86_64.ipk yamabiko_313.05-1_x86_64.ipk
+opkg install tsubasa_313.34-1_x86_64.ipk yamabiko_313.34-1_x86_64.ipk
 # 或
-opkg install --force-architecture tsubasa_313.05-1_aarch64_generic.ipk yamabiko_313.05-1_aarch64_generic.ipk
+opkg install --force-architecture tsubasa_313.34-1_aarch64_generic.ipk yamabiko_313.34-1_aarch64_generic.ipk
 
 # 2) 再装 LuCI 插件（全架构通用）
-opkg install luci-app-tsubasa_313.05-1_all.ipk
+opkg install luci-app-tsubasa_313.34-1_all.ipk
 ```
 
 ### OpenWrt 25.12 及更新（apk）
@@ -57,12 +60,12 @@ opkg install luci-app-tsubasa_313.05-1_all.ipk
 ```sh
 apk update
 # 1) 先装核心（按路由器架构选一个）
-apk add --allow-untrusted ./tsubasa-313.05-r1-x86_64.apk ./yamabiko-313.05-r1-x86_64.apk
+apk add --allow-untrusted ./tsubasa-313.34-r1-x86_64.apk ./yamabiko-313.34-r1-x86_64.apk
 # 或
-apk add --allow-untrusted ./tsubasa-313.05-r1-aarch64_generic.apk ./yamabiko-313.05-r1-aarch64_generic.apk
+apk add --allow-untrusted ./tsubasa-313.34-r1-aarch64_generic.apk ./yamabiko-313.34-r1-aarch64_generic.apk
 
 # 2) 再装 LuCI 插件（全架构通用）
-apk add --allow-untrusted ./luci-app-tsubasa-313.05-r1.apk
+apk add --allow-untrusted ./luci-app-tsubasa-313.34-r1.apk
 ```
 
 不想装核心 ipk 也可以：只装 LuCI 插件，进 **服务 → Tsubasa** 点
