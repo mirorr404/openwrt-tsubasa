@@ -4,11 +4,11 @@
 #   CORE_X64=/path/to/tsubasa-tun-amd64 CORE_ARM64=/path/to/tsubasa-tun-arm64 \
 #     scripts/build-ipk.sh [outdir]
 # Core binaries are the official upstream release binaries
-# (https://github.com/AFK-in-RL/tsubasa/releases), version 313.70.
+# (https://github.com/AFK-in-RL/tsubasa/releases), version 313.71.
 set -eu
 cd "$(dirname "$0")/.."
 OUT="${1:-dist}"
-VERSION="313.70"
+VERSION="313.71"
 PKGREL="1"
 mkdir -p "$OUT"
 
