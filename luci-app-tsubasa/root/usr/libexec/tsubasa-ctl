@@ -3,7 +3,7 @@
 # Helper for luci-app-tsubasa: status, service control, log, core update.
 
 CORE="${TSUBASA_CORE:-/usr/bin/tsubasa-tun}"
-DEFAULT_VERSION="313.91"
+DEFAULT_VERSION="314.03"
 
 core_version() {
 	if [ -x "$CORE" ]; then
